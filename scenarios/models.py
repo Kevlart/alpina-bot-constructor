@@ -25,7 +25,8 @@ class Scenario(models.Model):
         verbose_name_plural = "Сценарии"
 
     def __str__(self) -> str:
-        return f"{self.bot.name}: {self.name}"
+        bot_name = self.bot.name if self.bot_id else "—"
+        return f"{bot_name}: {self.name}"
 
 
 class ScenarioStep(models.Model):
@@ -88,7 +89,8 @@ class ScenarioStep(models.Model):
         verbose_name_plural = "Шаги сценария"
 
     def __str__(self) -> str:
-        return f"{self.scenario.name} — шаг {self.order} ({self.step_type})"
+        scenario_name = self.scenario.name if self.scenario_id else "—"
+        return f"{scenario_name} — шаг {self.order} ({self.get_step_type_display()})"
 
 
 class DialogSession(models.Model):

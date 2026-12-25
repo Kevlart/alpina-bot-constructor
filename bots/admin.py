@@ -7,7 +7,8 @@ from .models import Bot, BotSettings
 class BotSettingsInline(admin.StackedInline):
     model = BotSettings
     can_delete = False
-    extra = 0
+    extra = 1          # важно: показываем форму настроек при создании нового бота
+    max_num = 1
     verbose_name_plural = "Настройки GPT"
 
 

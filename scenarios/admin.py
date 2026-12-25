@@ -8,7 +8,7 @@ class ScenarioStepInline(admin.TabularInline):
     """Шаги редактируются прямо на странице сценария."""
     model = ScenarioStep
     extra = 1
-    fields = ("order", "code", "step_type", "prompt_template", "next_step", "config")
+    fields = ("order", "code", "step_type", "prompt_template", "config")
     ordering = ("order",)
 
 
