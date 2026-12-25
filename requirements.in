@@ -1,0 +1,6 @@
+Django==4.2.*
+djangorestframework==3.14.*
+drf-nested-routers==0.93.*
+django-environ==0.11.*
+openai==1.*
+python-telegram-bot==20.*
