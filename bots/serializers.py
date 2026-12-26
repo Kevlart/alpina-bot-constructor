@@ -63,3 +63,15 @@ class BotSerializer(serializers.ModelSerializer):
             bot_settings.save()
 
         return instance
+
+
+class ChatRequestSerializer(serializers.Serializer):
+    """Входные данные для POST /api/bots/{id}/chat/."""
+
+    message = serializers.CharField(max_length=4000)
+    history = serializers.ListField(
+        child=serializers.DictField(),
+        required=False,
+        default=list,
+    )
+    scenario_id = serializers.IntegerField(required=False, allow_null=True)

@@ -51,3 +51,9 @@ class ScenarioSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+class ScenarioRunRequestSerializer(serializers.Serializer):
+    """Входные данные для POST /api/scenarios/{id}/run/."""
+
+    message = serializers.CharField(max_length=4000)
+    session_id = serializers.IntegerField(required=False, allow_null=True)
