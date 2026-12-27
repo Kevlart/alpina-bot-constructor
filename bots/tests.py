@@ -1,4 +1,4 @@
-"""Тесты API ботов и интеграции GPT (OpenAI замокан)."""
+"""Тесты API ботов, GPT-интеграции и Telegram-вебхука."""
 from unittest.mock import MagicMock, patch
 
 from django.core.cache import cache
@@ -13,7 +13,6 @@ from bots.services import GPTRateLimitExceeded, GPTService
 @override_settings(OPENAI_API_KEY="sk-test-dummy-key")
 class BotAPITests(APITestCase):
     def setUp(self):
-        # Кэш не откатывается транзакциями БД, чистим его перед каждым тестом
         cache.clear()
 
     def test_create_bot_with_settings(self):
@@ -35,7 +34,6 @@ class BotAPITests(APITestCase):
         self.assertEqual(Bot.objects.count(), 1)
         bot = Bot.objects.first()
         self.assertEqual(bot.settings.max_tokens, 256)
-        # telegram_token не должен возвращаться в ответе
         self.assertNotIn("telegram_token", response.data)
 
     @patch("bots.services.OpenAI")
@@ -71,9 +69,46 @@ class BotAPITests(APITestCase):
         bot = Bot.objects.create(name="Limited Bot", model_name="gpt-4o-mini")
         BotSettings.objects.create(bot=bot, rate_limit_per_minute=1)
 
-        # Первый запрос проходит (занимает 1 слот из лимита 1)
         GPTService.check_rate_limit(bot.id, 1)
-
-        # Второй в течение той же минуты должен упасть с ограничением
         with self.assertRaises(GPTRateLimitExceeded):
             GPTService.check_rate_limit(bot.id, 1)
+
+
+@override_settings(TELEGRAM_WEBHOOK_SECRET="test-secret")
+class TelegramWebhookTests(APITestCase):
+    """Тесты эндпоинта /telegram/webhook/<bot_id>/."""
+
+    def setUp(self):
+        cache.clear()
+        self.bot = Bot.objects.create(
+            name="TG Bot",
+            provider="telegram",
+            telegram_token="123456:TEST_TOKEN",
+            model_name="gpt-4o-mini",
+        )
+
+    @patch("bots.telegram_views.process_telegram_update")
+    def test_webhook_accepts_post(self, mock_process):
+        payload = {"update_id": 1, "message": {"text": "Привет"}}
+        response = self.client.post(
+            f"/telegram/webhook/{self.bot.id}/",
+            data=payload,
+            content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="test-secret",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        mock_process.assert_called_once()
+
+    def test_webhook_rejects_wrong_secret(self):
+        payload = {"update_id": 1}
+        response = self.client.post(
+            f"/telegram/webhook/{self.bot.id}/",
+            data=payload,
+            content_type="application/json",
+            HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN="wrong",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_webhook_rejects_get(self):
+        response = self.client.get(f"/telegram/webhook/{self.bot.id}/")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
