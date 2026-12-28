@@ -108,9 +108,11 @@ async def _handle_message(
 async def _process_update_async(bot: Bot, update_data: dict[str, Any]) -> None:
     """Инициализирует Application, прогоняет один Update и корректно завершает."""
     application = (
-        Application.builder()
-        .token(bot.telegram_token)
-        .build()
+    Application.builder()
+    .token(bot.telegram_token)
+    .proxy("http://127.0.0.1:10809")  # <-- ваш HTTP-прокси из Xray
+    .get_updates_proxy("http://127.0.0.1:10809")
+    .build()
     )
     application.bot_data["bot_id"] = bot.id
     application.add_handler(

@@ -89,3 +89,11 @@ REST_FRAMEWORK = {
 # Внешние интеграции
 OPENAI_API_KEY = env("OPENAI_API_KEY", default="")
 TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
+
+# Google Gemini (OpenAI-compatible)
+GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
+GEMINI_BASE_URL = env(
+    "GEMINI_BASE_URL",
+    default="https://generativelanguage.googleapis.com/v1beta/openai/",
+)
+GEMINI_DEFAULT_MODEL = env("GEMINI_DEFAULT_MODEL", default="gemini-2.5-flash")

@@ -1,4 +1,4 @@
-"""Сервисный слой для работы с OpenAI Chat Completions API."""
+"""Сервисный слой для работы с OpenAI / Google Gemini (OpenAI-compatible API)."""
 from __future__ import annotations
 
 import logging
@@ -26,19 +26,51 @@ class GPTRateLimitExceeded(GPTServiceError):
 
 
 class GPTService:
-    """Обёртка над OpenAI Chat Completions API с контролем лимитов и токенов."""
+    """Обёртка над Chat Completions API с поддержкой OpenAI и Gemini."""
 
     def __init__(
         self,
         api_key: str | None = None,
         model: str = "gpt-4o-mini",
         timeout: float = 30.0,
+        base_url: str | None = None,
     ) -> None:
-        self.api_key = api_key or settings.OPENAI_API_KEY
-        if not self.api_key:
-            raise GPTServiceError("OPENAI_API_KEY не настроен в окружении.")
-        self.client = OpenAI(api_key=self.api_key, timeout=timeout)
         self.model = model
+
+        gemini_key = getattr(settings, "GEMINI_API_KEY", "") or ""
+        openai_key = getattr(settings, "OPENAI_API_KEY", "") or ""
+
+        # Если модель gemini* — по умолчанию берём ключ и URL Gemini
+        if base_url is None and model.lower().startswith("gemini"):
+            base_url = getattr(
+                settings,
+                "GEMINI_BASE_URL",
+                "https://generativelanguage.googleapis.com/v1beta/openai/",
+            )
+
+        if api_key:
+            self.api_key = api_key
+        elif base_url and gemini_key:
+            self.api_key = gemini_key
+        elif gemini_key and not openai_key:
+            self.api_key = gemini_key
+            if base_url is None:
+                base_url = getattr(
+                    settings,
+                    "GEMINI_BASE_URL",
+                    "https://generativelanguage.googleapis.com/v1beta/openai/",
+                )
+        else:
+            self.api_key = openai_key
+
+        if not self.api_key:
+            raise GPTServiceError("API-ключ (Gemini или OpenAI) не настроен в окружении.")
+
+        self.client = OpenAI(
+            api_key=self.api_key,
+            timeout=timeout,
+            base_url=base_url,
+        )
 
     @staticmethod
     def check_rate_limit(bot_id: int, limit_per_minute: int) -> None:
@@ -106,20 +138,19 @@ class GPTService:
         try:
             completion = self.client.chat.completions.create(**params)
         except BadRequestError as exc:
-            # Некоторые модели (например, reasoning) могут не поддерживать temperature/top_p
-            logger.warning("OpenAI BadRequestError, retry without optional params: %s", exc)
-            fallback_params = {
+            logger.warning("OpenAI/Gemini BadRequestError, retry with max_tokens: %s", exc)
+            fallback_params: dict[str, Any] = {
                 "model": self.model,
                 "messages": messages,
-                "max_completion_tokens": max_tokens,
+                "max_tokens": max_tokens,
             }
             try:
                 completion = self.client.chat.completions.create(**fallback_params)
             except OpenAIError as inner_exc:
-                logger.exception("OpenAI fallback request failed")
+                logger.exception("Fallback request failed")
                 raise GPTServiceError(f"Ошибка GPT API: {inner_exc}") from inner_exc
         except OpenAIError as exc:
-            logger.exception("OpenAI request failed")
+            logger.exception("AI API request failed")
             raise GPTServiceError(f"Ошибка GPT API: {exc}") from exc
 
         message = completion.choices[0].message
